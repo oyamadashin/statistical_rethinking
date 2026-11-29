@@ -437,3 +437,142 @@ MElist <- equivalentDAGs(dag5.7)
 drawdag(MElist)
 ```
 
+```{r 5.44}
+library(rethinking)
+data("Howell1")
+d <- Howell1
+d |> str()
+```
+
+```{r 5.45}
+mu_female <- rnorm(1e4, 178, 20)
+mu_male <- rnorm(1e4, 178, 20) + rnorm(1e4, 0, 10)
+precis(data.frame(mu_female, mu_male))
+
+```
+
+```{r 5.46}
+d$sex <- ifelse(d$male == 1, 2, 1)
+d$sex |> str()
+```
+
+```{r 5.47}
+m5.8 <- quap(
+  alist(
+    height ~ dnorm(mu, sigma),
+    mu <- a[sex],
+    a[sex] ~ dnorm(178, 20),
+    sigma ~ dunif(0, 50)
+  ), data = d
+)
+
+precis(m5.8, depth=2)
+```
+
+```{r 5.48}
+post <- extract.samples(m5.8)
+post$diff_fm <- post$a[, 1] - post$a[, 2]
+precis(post, depth = 2)
+```
+
+```{r 5.49}
+data(milk)
+d <- milk
+
+d$clade_id <- as.integer(d$clade)
+```
+
+```{r}
+d$K <- scale(d$kcal.per.g)
+m5.9 <- quap(
+  alist(
+    K ~ dnorm(mu, sigma),
+    mu <- a[clade_id],
+    a[clade_id,] ~ dnorm(0, 0.5),
+    sigma ~ dexp(1)
+  ), data = d
+)
+
+labels <- paste("a[", 1:4, "]:", levels(d$clade), sep="")
+
+plot(precis(m5.9, depth=2, pars="a"),
+     labels=labels,
+     xlab="expected kcal (std)")
+```
+```{r}
+set.seed(63)
+
+d$house <- sample(
+    rep(1:4, each=8),
+    size=nrow(d)
+)
+
+m5.10 <- quap(
+    alist(
+        K ~ dnorm(mu, sigma),
+        mu <- a[clade_id] + h[house],
+        a[clade_id] ~ dnorm(0, 0.5),
+        h[house] ~ dnorm(0, 0.5),
+        sigma ~ dexp(1)
+    ), data=d
+)
+
+```
+
+
+
+```{r}
+library(tidyverse)
+d <- WaffleDivorce
+lds <- read_csv("mormon-population-by-state-2026.csv")
+
+d <- merge(d, lds, by.x="Location", by.y="state",
+           all.x=TRUE)
+
+d$L <- standardize(log(d$MormonPopulationTotalChurchMembership_2026))
+
+
+lm(d$Divorce ~ d$Marriage + d$MedianAgeMarriage + d$L) |> summary()
+```
+
+```{r}
+d$D <- standardize(d$Divorce)
+d$M <- standardize(d$Marriage)
+d$A <- standardize(d$MedianAgeMarriage)
+d$L <- standardize(log(d$MormonPopulationTotalChurchMembership_2026))
+
+
+m5M4 <- quap(
+  alist(
+    D ~ dnorm(mu, sigma),
+    mu <- a + bM*M + bA*A + bL*L,
+    a ~ dnorm(0, 0.2),
+    bM ~ dnorm(0, 0.5),
+    bA ~ dnorm(0, 0.5),
+    bL ~ dnorm(0, 0.5),
+    sigma ~ dexp(1)
+  ), data = d
+)
+
+precis(m5M4)
+```
+
+```{r}
+mu <- link(m5M4)
+mu_mean <- apply(mu, 2, mean)
+mu_PI <- apply(mu, 2, PI)
+
+plot(d$D, mu_mean,
+     xlab = "Observed divorce",
+     ylab = "Predicted divorce",
+     ylim = range(mu_PI))
+
+abline(a = 0, b = 1, lty = 2)
+
+for (i in 1:nrow(d)){
+  lines(rep(d$D[i], 2), mu_PI[, i])
+}
+
+identify(d$D, mu_mean, labels = d$Location)
+```
+
