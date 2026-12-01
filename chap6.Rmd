@@ -1,0 +1,143 @@
+---
+title: "chap6"
+output: html_document
+date: "2026-11-30"
+---
+
+```{r}
+set.seed(1914)
+
+N <- 200 # 申請数
+p <- 0.05 # 採択率
+
+nw <- rnorm(N)
+tw <- rnorm(N)
+
+s <- nw + tw # 合計点
+
+q <- quantile(s, 1-p)
+selected <- ifelse(s>=q, TRUE, FALSE)
+cor(tw, nw)
+cor(tw[selected], nw[selected])
+cor(tw[!selected], nw[!selected])
+```
+
+```{r}
+N <- 100
+set.seed(909)
+height <- rnorm(N, 10, 2)
+leg_prop <- runif(N, 0.4, 0.5)
+leg_left <- leg_prop*height + rnorm(N, 0, 0.02)
+leg_right <- leg_prop*height + rnorm(N, 0, 0.02)
+
+d <- data.frame(height, leg_left, leg_right)
+d
+```
+
+```{r}
+library(rethinking)
+```
+
+```{r}
+m6.1 <- quap(
+  alist(
+    height ~ dnorm(mu, sigma),
+    mu <- a + bl*leg_left + br*leg_right,
+    a ~ dnorm(10, 100),
+    bl ~ dnorm(2, 10),
+    br ~ dnorm(2, 10),
+    sigma ~ dexp(1)
+  ),
+  data = d
+)
+precis(m6.1)
+```
+
+```{r}
+plot(precis(m6.1))
+```
+
+```{r}
+post <- extract.samples(m6.1)
+plot(bl ~ br, post, 
+     col=col.alpha(rangi2, 0.1), pch=16)
+```
+
+```{r}
+sum_blbr <- post$bl + post$br
+dens(sum_blbr, 
+     col=rangi2,
+     lwd=2,
+     xlab="sum of bl and br")
+```
+
+```{r}
+m6.2 <- quap(
+  alist(
+    height ~ dnorm(mu, sigma),
+    mu <- a + bl*leg_left,
+    a ~ dnorm(10, 100),
+    bl ~ dnorm(2, 10),
+    sigma ~ dexp(1)
+  ),
+  data = d
+)
+
+precis(m6.2)
+
+```
+
+```{r}
+library(rethinking)
+library(tidyverse)
+data(milk)
+d <- milk 
+d$K <- d$kcal.per.g |> standardize()
+d$F <- d$perc.fat |> standardize()
+d$L <- d$perc.lactose |>  standardize()
+```
+
+```{r}
+m6.3 <- quap(
+  alist(
+    K ~ dnorm(mu, sigma),
+    mu <- a + bF*F,
+    a ~ dnorm(0, 0.2),
+    bF ~ dnorm(0, 0.5),
+    sigma ~ dexp(1)
+  ),
+  data = d
+)
+
+m6.4 <- quap(
+  alist(
+    K ~ dnorm(mu, sigma),
+    mu <- a + bL*L,
+    a ~ dnorm(0, 0.2),
+    bL ~ dnorm(0, 0.5),
+    sigma ~ dexp(1)
+  ),
+  data = d
+)
+
+
+precis(m6.3)
+precis(m6.4)
+```
+
+```{r}
+m6.5 <- quap(
+  alist(
+    K ~ dnorm(mu, sigma),
+    mu <- a + bF*F + bL*L,
+    a ~ dnorm(0, 0.2),
+    bF ~ dnorm(0, 0.5),
+    bL ~ dnorm(0, 0.5),
+    sigma ~ dexp(1)
+  ),
+  data = d
+)
+
+precis(m6.5)
+```
+
