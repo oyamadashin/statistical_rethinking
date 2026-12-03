@@ -39,6 +39,19 @@ if(A %% 2 == 0){ # Aを2で割って余りが0になるかどうかを評価
 
 
 ```{r}
+total<-0
+counter<-1
+max<-100
+while(counter<=max){
+  total<-total+counter
+  counter<-counter+1
+}
+total
+```
+
+
+
+```{r}
 x <- sample(0:1,100,replace=TRUE)
 table(x)
 ```
