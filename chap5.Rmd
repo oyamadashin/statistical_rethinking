@@ -1,0 +1,747 @@
+---
+title: "chap5"
+output: html_document
+date: "2026-11-23"
+---
+
+# パッケージ読み込み
+
+```{r}
+library(rethinking)
+library(dagitty)
+```
+
+# 5.1
+
+```{r}
+data(WaffleDivorce)
+d <- WaffleDivorce
+
+# 変数を標準化
+d$A <- scale(d$MedianAgeMarriage)
+d$D <- scale(d$Divorce)
+
+sd(d$MedianAgeMarriage)
+```
+
+```{r m5.1}
+m5.1 <- quap(
+  alist(  
+    D ~ dnorm(mu, sigma),
+    mu <- a + bA * A,
+    a ~ dnorm(0, 0.2),
+    bA ~ dnorm(0, 0.5),
+    sigma ~ dexp(1)
+    ),
+  data = d
+)
+```
+
+```{r}
+set.seed(10)
+prior <- extract.prior(m5.1)
+mu <- link(m5.1, post=prior, data=list(A=c(-2, 2)))
+plot(NULL, xlim=c(-2, 2), ylim=c(-2, 2))
+for (i in 1:50){
+  lines(c(-2, 2), mu[i, ], col=col.alpha("black", 0.4))
+}
+```
+
+```{r}
+A_seq <- seq(from = -3, to = 3.2, length.out=30)
+mu <- link(m5.1, data=list(A=A_seq))
+
+mu.mean <- apply(mu, 2, mean)
+mu.PI <- apply(mu, 2, PI)
+
+plot(D ~ A, data = d, col=rangi2)
+lines(A_seq, mu.mean, lwd=2)
+shade(mu.PI, A_seq)
+
+precis(m5.1)
+```
+
+```{r m5.2}
+d$M <- scale(d$Marriage)
+
+m5.2 <- quap(
+  alist(
+    D ~ dnorm(mu, sigma),
+    mu <- a + bM * M,
+    a ~ dnorm(0, 0.2),
+    bM ~ dnorm(0, 0.5),
+    sigma ~ dexp(1)
+  ),
+  data = d
+)
+
+M_seq <- seq(from = -3, to = 3.2, length.out=30)
+mu <- link(m5.2, data=list(M=M_seq))
+
+mu.mean <- apply(mu, 2, mean)
+mu.PI <- apply(mu, 2, PI)
+
+plot(D ~ M, data = d, col=rangi2)
+lines(M_seq, mu.mean, lwd=2)
+shade(mu.PI, M_seq)
+
+precis(m5.2)
+```
+
+```{r 5.7}
+dag5.1 <- dagitty(
+  "dag{
+    A -> D
+    A -> M
+    M -> D
+  }
+  "
+)
+
+coordinates(dag5.1) <- list(x = c(A=0, D=1, M=2), y = c(A=0, D=1, M=0))
+drawdag(dag5.1)
+```
+
+```{r}
+cor(d$M, d$A)
+cor(d$M, d$D)
+cor(d$D, d$A)
+```
+
+```{r 5.8}
+DMA_dag2 <- dagitty('dag{D <- A -> M}')
+impliedConditionalIndependencies(DMA_dag2)
+```
+
+```{r 5.9}
+DMA_dag1 <- dagitty('dag{D <- A -> M -> D}')
+
+impliedConditionalIndependencies(DMA_dag1)
+```
+
+```{r 5.10}
+m5.3 <- quap(
+  alist(
+    D ~ dnorm(mu, sigma),
+    mu <- a + bM * M + bA * A,
+    a ~ dnorm(0, 0.2),
+    bM ~ dnorm(0, 0.5),
+    bA ~ dnorm(0, 0.5),
+    sigma ~ dexp(1)
+  ),
+  data = d
+)
+
+precis(m5.3)
+```
+
+```{r 5.11}
+plot(coeftab(m5.1, m5.2, m5.3), par=c("bA", "bM"))
+```
+
+```{r 5.12}
+set.seed(10)
+
+N <- 50
+age <- rnorm(N)
+mar <- rnorm(N, -age)
+div <- rnorm(N, age)
+
+lm(div ~ age)
+lm(div ~ mar)
+
+
+lm(div ~ age + mar)
+```
+
+```{r 5.13}
+m5.4 <- quap(
+  alist(
+    M ~ dnorm(mu, sigma),
+    mu <- a + bAM * A,
+    a ~ dnorm(0, 0.2),
+    bAM ~ dnorm(0, 0.5),
+    sigma ~ dexp(1)
+  ),
+  data = d
+)
+
+mu <- link(m5.4)
+mu_mean <- apply(mu, 2, mean)
+mu_resid <- d$M - mu_mean
+```
+
+```{r 5.15}
+mu <- link(m5.3)
+
+mu_mean <- apply(mu, 2, mean)
+mu_PI <- apply(mu, 2, PI)
+
+D_sim <- sim(m5.3, n=1e4)
+D_PI <- apply(D_sim, 2, PI)
+```
+
+```{r 5.16}
+plot(mu_mean ~ d$D, col=rangi2, ylim=range(mu_PI),
+     xlab = "Observed divorce", ylab = "Predicted divorce"
+     )
+abline(a = 0, b = 1, lty = 2)
+for (i in 1:nrow(d)){
+  lines(rep(d$D[i], 2), mu_PI[, i], col=rangi2)
+}
+
+identify(x=d$D, y=mu_mean, labels=d$Loc)
+```
+
+
+```{r 5.18}
+N <- 100
+x_real <- rnorm(N)
+x_spur <- rnorm(N, x_real)
+y <- rnorm(N, x_real)
+d <- data.frame(y, x_real, x_spur)
+
+pairs(d)
+
+lm(d$y ~ d$x_real + d$x_spur)
+```
+
+```{r 5.19}
+data(WaffleDivorce)
+d <- WaffleDivorce
+d$A <- standardize(d$MedianAgeMarriage)
+d$M <- standardize(d$Marriage)
+d$D <- standardize(d$Divorce)
+
+m5.3_A <- quap(
+  alist(
+    ## A -> D <- M
+    D ~ dnorm(mu, sigma),
+    mu <- a + bM * M + bA * A,
+    a ~ dnorm(0, 0.2),
+    bM ~ dnorm(0, 0.5),
+    bA ~ dnorm(0, 0.5),
+    sigma ~ dexp(1),
+    
+    ## A -> M
+    M ~ dnorm(mu_M, sigma_M),
+    mu_M <- a_M + bAM * A,
+    a_M ~ dnorm(0, 0.2),
+    bAM ~ dnorm(0, 0.5),
+    sigma_M ~ dexp(1)
+  ),
+  data = d
+)
+
+precis(m5.3_A)
+```
+
+```{r 5.20}
+A_seq <- seq(from = -2, to = 2, length.out = 30)
+```
+
+```{r 5.21}
+sim_dat <- data.frame(A=A_seq)
+
+s <- sim(m5.3_A, data=sim_dat, vars=c("M", "D"))
+```
+
+```{r 5.22}
+plot(sim_dat$A, colMeans(s$D), ylim=c(-2, 2), type="l",
+     xlab="manipulated A", ylab="counterfactual D")
+shade(apply(s$D, 2, PI), sim_dat$A)
+mtext("Total counterfactual effect of A on D")
+
+
+plot(sim_dat$A, colMeans(s$M), ylim=c(-2, 2), type="l",
+     xlab="manipulated A", ylab="counterfactual M")
+shade(apply(s$M, 2, PI), sim_dat$A)
+mtext("Total counterfactual effect of A on M")
+```
+
+```{r 5.23}
+sim_dat <- data.frame(M=seq(from=-2, to=2, length.out=30), A=0)
+s <- sim(m5.3_A, data=sim_dat, vars="D")
+
+plot(sim_dat$M, colMeans(s), ylim=c(-2, 2), type="l",
+     xlab="manipulated M", ylab="counterfactual D")
+shade(apply(s, 2, PI), sim_dat$M)
+mtext("Total counterfactual effect of M on D")
+
+```
+
+```{r 5.24}
+A_seq <- seq(from=-2, to=2, length.out=30)
+
+post <- extract.samples(m5.3_A)
+M_sim <- with(post, sapply(1:30,
+                           function(i) rnorm(1e3, a_M + bAM*A_seq[i], sigma_M)))
+
+D_sim <- with(post, sapply(1:30,
+                           function(i) rnorm(1e3, a + bA * A_seq[i] + bM * M_sim[, i], sigma)))
+```
+
+# 5.2
+
+```{r 5.27}
+data(milk)
+d <- milk
+str(d)
+```
+
+```{r 5.28}
+d$K <- scale(d$kcal.per.g)
+d$N <- scale(d$neocortex.perc)
+d$M <- scale(d$mass)
+```
+
+```{r}
+d$neocortex.perc
+```
+
+
+```{r 5.29}
+# あえてエラーが出るようになってる（Nに欠損がある）
+m5.5_draft <- quap(
+  alist(
+    K ~ dnorm(mu, sigma),
+    mu <- a + bN * N,
+    a ~ dnorm(0, 1),
+    bN ~ dnorm(0, 1),
+    sigma ~ dexp(1)
+  ), data = d
+)
+```
+
+```{r 5.31}
+dcc <- d[complete.cases(d$K, d$N, d$M), ]
+dcc
+```
+
+```{r 5.32}
+m5.5_draft <- quap(
+  alist(
+    K ~ dnorm(mu, sigma),
+    mu <- a + bN * N,
+    a ~ dnorm(0, 1),
+    bN ~ dnorm(0, 1),
+    sigma ~ dexp(1)
+  ), data = dcc
+)
+```
+
+```{r 5.33}
+prior <- extract.prior(m5.5_draft)
+xseq <- c(-2, 2)
+mu <- link(m5.5_draft, post=prior, data=list(N=xseq))
+plot(NULL, xlim=xseq, ylim=xseq)
+for (i in 1:50){
+  lines(xseq, mu[i, ], col=col.alpha("black", 0.3))
+}
+```
+```{r 5.34}
+m5.5 <- quap(
+  alist(
+    K ~ dnorm(mu, sigma),
+    mu <- a + bN*N,
+    a ~ dnorm(0, 0.2),
+    bN ~ dnorm(0, 0.5),
+    sigma ~ dexp(1)
+  ), data = dcc
+)
+
+prior <- extract.prior(m5.5)
+xseq <- c(-2, 2)
+mu <- link(m5.5, post=prior, data=list(N=xseq))
+plot(NULL, xlim=xseq, ylim=xseq)
+for (i in 1:50){
+  lines(xseq, mu[i, ], col=col.alpha("black", 0.3))
+}
+```
+```{r 5.35}
+precis(m5.5)
+```
+
+```{r 5.36}
+xseq <- seq(from=min(dcc$N)-0.15, to=max(dcc$N)+0.15, length.out=30)
+mu <- link(m5.5, data=list(N=xseq))
+mu_mean <- apply(mu, 2, mean)
+mu_PI <- apply(mu, 2, PI)
+plot(K ~ N, data=dcc)
+lines(xseq, mu_mean, lwd=2)
+shade(mu_PI, xseq)
+```
+
+```{r 5.37}
+m5.6 <- quap(
+  alist(
+    K ~ dnorm(mu, sigma),
+    mu <- a + bM*M,
+    a ~ dnorm(0, 0.2),
+    bM ~ dnorm(0, 0.5),
+    sigma ~ dexp(1)
+  ), data = dcc
+)
+
+precis(m5.6)
+```
+
+```{r 5.38}
+m5.7 <- quap(
+  alist(
+    K ~ dnorm(mu, sigma),
+    mu <- a + bN*N + bM*M,
+    a ~ dnorm(0, 0.2),
+    bN ~ dnorm(0, 0.5),
+    bM ~ dnorm(0, 0.5),
+    sigma ~ dexp(1)
+  ) ,data = dcc
+)
+
+precis(m5.7)
+```
+```{r 5.39}
+plot(coeftab(m5.5, m5.6, m5.7), pars=c("bM", "bN"))
+```
+```{r}
+n
+```
+
+```{r}
+n <- 100
+M <- rnorm(n)
+N <- M + rnorm(n)
+K <- N - M + rnorm(n)
+
+d_sim <- data.frame(K=K, N=N, M=M)
+
+
+lm(K ~ N, data=d_sim)
+lm(K ~ M, data=d_sim)
+lm(K ~ N + M, data=d_sim)
+```
+
+```{r}
+dag5.7 <- dagitty("dag{
+    M -> K <- N
+    M -> N
+}")
+
+coordinates(dag5.7) <- list(
+    x=c(M=0,K=1,N=2),
+    y=c(M=0.5,K=1,N=0.5)
+)
+
+MElist <- equivalentDAGs(dag5.7)
+
+drawdag(MElist)
+```
+
+```{r 5.44}
+library(rethinking)
+data("Howell1")
+d <- Howell1
+d |> str()
+```
+
+```{r 5.45}
+mu_female <- rnorm(1e4, 178, 20)
+mu_male <- rnorm(1e4, 178, 20) + rnorm(1e4, 0, 10)
+precis(data.frame(mu_female, mu_male))
+
+```
+
+```{r 5.46}
+d$sex <- ifelse(d$male == 1, 2, 1)
+d$sex |> str()
+```
+
+```{r 5.47}
+m5.8 <- quap(
+  alist(
+    height ~ dnorm(mu, sigma),
+    mu <- a[sex],
+    a[sex] ~ dnorm(178, 20),
+    sigma ~ dunif(0, 50)
+  ), data = d
+)
+
+precis(m5.8, depth=2)
+```
+
+```{r 5.48}
+post <- extract.samples(m5.8)
+post$diff_fm <- post$a[, 1] - post$a[, 2]
+precis(post, depth = 2)
+```
+
+```{r 5.49}
+data(milk)
+d <- milk
+
+d$clade_id <- as.integer(d$clade)
+```
+
+```{r}
+d$K <- scale(d$kcal.per.g)
+m5.9 <- quap(
+  alist(
+    K ~ dnorm(mu, sigma),
+    mu <- a[clade_id],
+    a[clade_id,] ~ dnorm(0, 0.5),
+    sigma ~ dexp(1)
+  ), data = d
+)
+
+labels <- paste("a[", 1:4, "]:", levels(d$clade), sep="")
+
+plot(precis(m5.9, depth=2, pars="a"),
+     labels=labels,
+     xlab="expected kcal (std)")
+```
+```{r}
+set.seed(63)
+
+d$house <- sample(
+    rep(1:4, each=8),
+    size=nrow(d)
+)
+
+m5.10 <- quap(
+    alist(
+        K ~ dnorm(mu, sigma),
+        mu <- a[clade_id] + h[house],
+        a[clade_id] ~ dnorm(0, 0.5),
+        h[house] ~ dnorm(0, 0.5),
+        sigma ~ dexp(1)
+    ), data=d
+)
+
+```
+
+
+
+```{r}
+library(tidyverse)
+d <- WaffleDivorce
+lds <- read_csv("mormon-population-by-state-2026.csv")
+
+d <- merge(d, lds, by.x="Location", by.y="state",
+           all.x=TRUE)
+
+d$L <- standardize(log(d$MormonPopulationTotalChurchMembership_2026))
+
+
+lm(d$Divorce ~ d$Marriage + d$MedianAgeMarriage + d$L) |> summary()
+```
+
+```{r}
+d$D <- standardize(d$Divorce)
+d$M <- standardize(d$Marriage)
+d$A <- standardize(d$MedianAgeMarriage)
+d$L <- standardize(log(d$MormonPopulationTotalChurchMembership_2026))
+
+
+m5M4 <- quap(
+  alist(
+    D ~ dnorm(mu, sigma),
+    mu <- a + bM*M + bA*A + bL*L,
+    a ~ dnorm(0, 0.2),
+    bM ~ dnorm(0, 0.5),
+    bA ~ dnorm(0, 0.5),
+    bL ~ dnorm(0, 0.5),
+    sigma ~ dexp(1)
+  ), data = d
+)
+
+precis(m5M4)
+```
+
+```{r}
+mu <- link(m5M4)
+mu_mean <- apply(mu, 2, mean)
+mu_PI <- apply(mu, 2, PI)
+
+plot(d$D, mu_mean,
+     xlab = "Observed divorce",
+     ylab = "Predicted divorce",
+     ylim = range(mu_PI))
+
+abline(a = 0, b = 1, lty = 2)
+
+for (i in 1:nrow(d)){
+  lines(rep(d$D[i], 2), mu_PI[, i])
+}
+
+identify(d$D, mu_mean, labels = d$Location)
+```
+
+```{r}
+library(rethinking)
+data(foxes)
+d <- foxes
+str(foxes)
+```
+
+```{r}
+d$A <- d$area |> standardize()
+d$W <- d$weight |> standardize()
+d$GS <- d$groupsize |> standardize()
+
+m1 <- quap(
+  alist(
+    W ~ dnorm(mu, sigma),
+    mu <- a + bA*A,
+    a ~ dnorm(0, 0.5),
+    bA ~ dnorm(0, 0.2),
+    sigma ~ dexp(1)
+  ), data = d
+)
+
+
+A_seq <- seq(from = min(d$A), to = max(d$A), length.out=30)
+mu <- link(m1, data=list(A=A_seq))
+
+mu.mean <- apply(mu, 2, mean)
+mu.PI <- apply(mu, 2, PI, prob=0.95)
+
+plot(W ~ A, data = d, col=rangi2)
+lines(A_seq, mu.mean, lwd=2)
+shade(mu.PI, A_seq)
+
+precis(m1, prob = 0.95)
+
+
+```
+
+```{r}
+m2 <- quap(
+  alist(
+    W ~ dnorm(mu, sigma),
+    mu <- a + bGS*GS,
+    a ~ dnorm(0, 0.5),
+    bGS ~ dnorm(0, 0.2),
+    sigma ~ dexp(1)
+  ), data = d
+)
+
+GS_seq <- seq(from = min(d$GS), to = max(d$GS), length.out=30)
+mu <- link(m2, data=list(GS=GS_seq))
+
+mu.mean <- apply(mu, 2, mean)
+mu.PI <- apply(mu, 2, PI, prob=0.95)
+
+plot(W ~ GS, data = d, col=rangi2)
+lines(GS_seq, mu.mean, lwd=2)
+shade(mu.PI, GS_seq)
+
+precis(m2, prob = 0.95)
+
+
+
+```
+
+```{r}
+post <- extract.samples(m2)
+mean(post$bGS < 0)
+```
+
+```{r}
+m3 <- quap(
+  alist(
+    W ~ dnorm(mu, sigma),
+    mu <- a + bA*A + bGS*GS,
+    a ~ dnorm(0, 0.5),
+    bA ~ dnorm(0, 0.2),
+    bGS ~ dnorm(0, 0.2),
+    sigma ~ dexp(1)
+  ), data = d
+)
+
+A_seq <- seq(from = min(d$A), to = max(d$A), length.out=30)
+mu <- link(m3, data=list(A=A_seq, GS = 0))
+
+mu.mean <- apply(mu, 2, mean)
+mu.PI <- apply(mu, 2, PI, prob=0.95)
+
+plot(NULL, xlim=range(A_seq), ylim=range(d$W))
+lines(A_seq, mu.mean, lwd=2)
+shade(mu.PI, A_seq)
+
+precis(m3, prob = 0.95)
+```
+
+```{r}
+GS_seq <- seq(from = min(d$GS), to = max(d$GS), length.out=30)
+mu <- link(m3, data=list(GS=GS_seq, A = 0))
+
+mu.mean <- apply(mu, 2, mean)
+mu.PI <- apply(mu, 2, PI, prob=0.95)
+
+plot(NULL, xlim=range(GS_seq), ylim=range(d$W),
+     xlab="GS", ylab="W")
+lines(GS_seq, mu.mean, lwd=2)
+shade(mu.PI, GS_seq)
+
+```
+
+```{r}
+cor(d$A, d$GS)
+
+plot(GS ~ A, data=d)
+```
+
+```{r}
+d$F <- d$avgfood |> standardize()
+
+m4 <- quap(
+  alist(
+    W ~ dnorm(mu, sigma),
+    mu <- a + bGS*GS + bF*F,
+    a ~ dnorm(0, 0.5),
+    bGS ~ dnorm(0, 0.2),
+    bF ~ dnorm(0, 0.2),
+    sigma ~ dexp(1)
+  ), data = d
+)
+
+m5 <- quap(
+  alist(
+    W ~ dnorm(mu, sigma),
+    mu <- a + bA*A + bGS*GS + bF*F,
+    a ~ dnorm(0, 0.5),
+    bA ~ dnorm(0, 0.2),
+    bGS ~ dnorm(0, 0.2),
+    bF ~ dnorm(0, 0.2),
+    sigma ~ dexp(1)
+  ), data = d
+)
+
+plot(
+  coeftab(m1, m2, m3, m4, m5),
+  pars=c("bA", "bGS", "bF")
+)
+```
+
+```{r}
+cor(d$A, d$F)
+
+plot(F ~ A, data=d)
+```
+
+```{r}
+post <- extract.samples(m5)
+
+plot(post$bA, post$bF,
+     xlab="bA", ylab="bF",
+     col=col.alpha("black", 0.1))
+
+cor(post$bA, post$bF)
+```
+
+
+```{r}
+precis(m3, prob=0.95)
+precis(m4, prob=0.95)
+```
+
