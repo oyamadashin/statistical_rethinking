@@ -374,3 +374,81 @@ m6.12 <- quap(
 precis(m6.12)
 ```
 
+```{r}
+library(dagitty)
+
+dag_6.1 <- dagitty("dag {
+    U [unobserved]
+    X -> Y
+    X <- U <- A -> C -> Y
+    U -> B <- C
+}")
+
+adjustmentSets(
+    dag_6.1,
+    exposure = "X",
+    outcome = "Y"
+)
+```
+
+
+```{r}
+data("WaffleDivorce")
+d <- WaffleDivorce
+
+d$D <- d$Divorce |> standardize()
+d$W <- d$WaffleHouses |> standardize()
+d$M <- d$MedianAgeMarriage |> standardize()
+d$P <- d$Population |> standardize()
+d$S <- d$South |> standardize()
+
+m1 <- quap(
+  alist(
+    D ~ dnorm(mu, sigma),
+    mu <- a + bW * W,
+    a ~ dnorm(0, 0.5),
+    bW ~ dnorm(0, 0.5),
+    sigma ~ dexp(1)
+  ), data = d
+)
+
+m2 <- quap(
+  alist(
+    D ~ dnorm(mu, sigma),
+    mu <- a + bW * W + bM * M,
+    a ~ dnorm(0, 0.5),
+    bW ~ dnorm(0, 0.5),
+    bM ~ dnorm(0, 0.5),
+    sigma ~ dexp(1)
+  ), data = d
+)
+
+m3 <- quap(
+  alist(
+    D ~ dnorm(mu, sigma),
+    mu <- a + bW * W + bM * M + bP * P,
+    a ~ dnorm(0, 0.5),
+    bW ~ dnorm(0, 0.5),
+    bM ~ dnorm(0, 0.5),
+    bP ~ dnorm(0, 0.5),
+    sigma ~ dexp(1)
+  ), data = d
+)
+
+m4 <- quap(
+  alist(
+    D ~ dnorm(mu, sigma),
+    mu <- a + bW * W + bS * S,
+    a ~ dnorm(0, 0.5),
+    bW ~ dnorm(0, 0.5),
+    bS ~ dnorm(0, 0.5),
+    sigma ~ dexp(1)
+  ), data = d
+)
+
+precis(m1)
+precis(m2)
+precis(m3)
+precis(m4)
+```
+
