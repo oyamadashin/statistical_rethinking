@@ -323,3 +323,89 @@ m6.10 <- quap(
 precis(m6.10)
 ```
 
+```{r}
+library(rethinking)
+library(dagitty)
+```
+
+
+```{r}
+divorce_dag <- dagitty("dag{
+                     S -> W
+                     S -> M
+                     S -> A
+                     W -> D
+                     M -> D
+                     A -> M
+                     A -> D
+                     }")
+
+coordinates(divorce_dag) <- list(
+  x = c(S = 0, A = 0, M = 1, W = 2, D = 2),
+  y = c(S = 0, W = 0, M = 1, A = 2, D = 2)
+)
+
+drawdag(divorce_dag)
+
+impliedConditionalIndependencies(divorce_dag)
+```
+
+```{r}
+data("WaffleDivorce")
+d <- WaffleDivorce
+
+d$S <- d$South |> standardize()
+d$W <- d$WaffleHouses |> standardize()
+d$A <- d$MedianAgeMarriage |> standardize()
+d$M <- d$Marriage |> standardize()
+d$D <- d$Divorce |> standardize()
+```
+
+
+```{r}
+m1 <- quap(
+  alist(
+    W ~ dnorm(mu, sigma),
+    mu <- a + bA * A + bS * S,
+    a ~ dnorm(0, 0.5),
+    bA ~ dnorm(0, 0.5),
+    bS ~ dnorm(0, 0.5),
+    sigma ~ dexp(1)
+  ), data = d
+)
+
+precis(m1)
+```
+
+```{r}
+m2 <- quap(
+  alist(
+    D ~ dnorm(mu, sigma),
+    mu <- a + bS * S + bA * A + bM * M + bW * W,
+    a ~ dnorm(0, 0.5),
+    bS ~ dnorm(0, 0.5),
+    bA ~ dnorm(0, 0.5),
+    bM ~ dnorm(0, 0.5),
+    bW ~ dnorm(0, 0.5),
+    sigma ~ dexp(1)
+  ), data = d
+)
+
+precis(m2)
+```
+
+```{r}
+m3 <- quap(
+  alist(
+    W ~ dnorm(mu, sigma),
+    mu <- a + bM * M + bS * S,
+    a ~ dnorm(0, 0.5),
+    bM ~ dnorm(0, 0.5),
+    bS ~ dnorm(0, 0.5),
+    sigma ~ dexp(1)
+  ), data = d
+)
+
+precis(m3)
+```
+
