@@ -506,6 +506,134 @@ shade(mu.PI, weight.seq)
 ```
 
 ```{r}
+<<<<<<< HEAD
+library(rethinking)
+data(Howell1)
+d <- Howell1
+d2 <- d[d$age <= 18, ]
+
+# 平均体重を定義
+xbar <- mean(d2$weight)
+
+# モデルを推定
+m4.3 <- quap(
+  alist(
+    height ~ dnorm(mu, sigma),
+    mu <- a + b*(weight - xbar),
+    a ~ dnorm(178, 20),
+    b ~ dlnorm(0, 1),
+    sigma ~ dunif(0, 50)
+  ),
+  data=d2
+)
+
+
+# 予測する体重の値を設定
+weight.seq <- c(46.95, 43.72, 64.78, 32.59, 54.63) - xbar
+
+# 各体重について平均身長の事後分布を計算
+mu <- link(
+  m4.3,
+  data=data.frame(weight=weight.seq)
+)
+
+```
+
+
+```{r}
+library(rethinking)
+data(Howell1)
+d <- Howell1
+d2 <- d[d$age >= 18, ]
+
+# 平均体重を定義
+xbar <- mean(d2$weight)
+
+# モデルを推定
+m4.3 <- quap(
+  alist(
+    height ~ dnorm(mu, sigma),
+    mu <- a + b*(weight - xbar),
+    a ~ dnorm(178, 20),
+    b ~ dlnorm(0, 1),
+    sigma ~ dunif(0, 50)
+  ),
+  data=d2
+)
+
+
+# 予測する体重の値を設定
+weight.seq <- c(46.95, 43.72, 64.78, 32.59, 54.63) 
+
+sim.height <- sim(m4.3, data=list(weight=weight.seq))
+height.PI <- apply(sim.height, 2, PI, prob=0.89)
+height.PI
+```
+
+
+
+```{r}
+library(rethinking)
+data(Howell1)
+d <- Howell1
+
+# 18歳未満のサンプルを抽出
+d2 <- d[d$age < 18, ]
+
+
+# サンプル数は192
+d2 |> nrow()
+
+# 平均体重を定義
+xbar <- mean(d2$weight)
+
+# モデルを推定
+m4H2 <- quap(
+  alist(
+    height ~ dnorm(mu, sigma),
+    mu <- a + b*(weight - xbar),
+    a ~ dnorm(178, 20),
+    b ~ dlnorm(0, 1),
+    sigma ~ dunif(0, 50)
+  ),
+  data=d2
+)
+
+# b = 2.72 →　体重が10キロ増えるごとに平均身長は27.2センチ高くなると予測される
+precis(m4H2)
+
+
+plot(height ~ weight, data=d2, col=col.alpha(rangi2, 0.5))
+
+
+post <- extract.samples(m4H2)
+a_map <- mean(post$a)
+b_map <- mean(post$b)
+curve(a_map + b_map * (x - xbar), add = TRUE)
+
+weight.seq <- seq(from = min(d2$weight), to = max(d2$weight), length.out=100)
+
+mu <- link(m4H2, data=data.frame(weight=weight.seq))
+
+mu.PI <- apply(mu, 2, PI, prob=0.89)
+
+# 平均身長の89%区間
+shade(mu.PI, weight.seq)
+
+
+sim.height <- sim(
+  m4H2,
+  data=list(weight = weight.seq)
+)
+
+height.PI <- apply(sim.height, 2, PI, prob=0.89)
+shade(height.PI, weight.seq,
+      col = col.alpha("gray", 0.2))
+
+# 散布図と回帰直線（+89%区間）の関係→散布図に当てはめるのは直線ではなく二次曲線の方が良いのでは？
+```
+
+=======
 sim_height <- sim(
   m4.3,
   data=list(weight=weight.seq),
@@ -569,10 +697,105 @@ shade(height.PI, weight.seq)
 
 
 
+>>>>>>> 427b677d2574cdea4e8695884d6829dae8e4f696
 ```{r}
 library(rethinking)
 data(Howell1)
 d <- Howell1
+<<<<<<< HEAD
+
+
+
+
+# モデルを推定
+m4H3 <- quap(
+  alist(
+    height ~ dnorm(mu, sigma),
+    mu <- a + b*log(weight),
+    a ~ dnorm(178, 20),
+    b ~ dlnorm(0, 1),
+    sigma ~ dunif(0, 50)
+  ),
+  data=d
+)
+
+precis(m4H3)
+
+
+plot(height ~ weight, data=Howell1,
+     col=col.alpha(rangi2, 0.4))
+
+
+
+post <- extract.samples(m4H3)
+a_map <- mean(post$a)
+b_map <- mean(post$b)
+curve(a_map + b_map * log(x), add = TRUE)
+
+weight.seq <- seq(from = min(d$weight), to = max(d$weight), length.out=100)
+
+mu <- link(m4H3, data=data.frame(weight=weight.seq))
+
+mu.PI <- apply(mu, 2, PI, prob=0.97)
+
+# 平均身長の97%区間
+shade(mu.PI, weight.seq)
+
+
+sim.height <- sim(
+  m4H3,
+  data=list(weight = weight.seq)
+)
+
+height.PI <- apply(sim.height, 2, PI, prob=0.97)
+shade(height.PI, weight.seq,
+      col = col.alpha("gray", 0.2))
+```
+
+```{r}
+weight.seq <- 25:70
+x <- (weight.seq - mean(weight.seq)) / sd(weight.seq)
+
+N <- 100
+a <- rnorm(N, 130, 20)
+b1 <- rlnorm(N, 0, 20)
+b2 <- rnorm(N, 0, 1)
+
+
+
+plot(NULL, xlim=range(weight.seq), ylim=c(0, 250),
+     xlab="weight", ylab="height")
+
+for (i in 1:N)
+  curve(a[i] + b1[i] * x + b2[i] * x^2,
+        from=min(weight.seq), to=max(weight.seq),
+        add = TRUE,
+        col=col.alpha("black", 0.2))
+
+```
+
+```{r}
+weight.seq <- 10:70
+
+N <- 100
+
+a <- rnorm(N, 30, 5)
+b1 <- rnorm(N, 4, 0.3)
+b2 <- rnorm(N, -0.03, 0.003)
+
+plot(NULL,
+     xlim=c(10,70),
+     ylim=c(0,220),
+     xlab="weight (kg)",
+     ylab="height (cm)")
+
+for (i in 1:N) {
+  curve(a[i] + b1[i]*x + b2[i]*x^2,
+        from=10, to=70,
+        add=TRUE,
+        col=col.alpha("black", 0.2))
+}
+=======
 str(d)
 ```
 
@@ -820,5 +1043,6 @@ alist(
 
 
 
+>>>>>>> 427b677d2574cdea4e8695884d6829dae8e4f696
 ```
 

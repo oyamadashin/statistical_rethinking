@@ -324,12 +324,21 @@ precis(m6.10)
 ```
 
 ```{r}
+<<<<<<< HEAD
 library(rethinking)
 library(dagitty)
+=======
+N <- 200
+b_GP <- 1
+b_GC <- 0
+b_PC <- 1
+b_U <- 2
+>>>>>>> 6e17a4116170957120052161ee51ffa88dc43b32
 ```
 
 
 ```{r}
+<<<<<<< HEAD
 divorce_dag <- dagitty("dag{
                      S -> W
                      S -> M
@@ -350,10 +359,72 @@ drawdag(divorce_dag)
 impliedConditionalIndependencies(divorce_dag)
 ```
 
+=======
+set.seed(1)
+
+U <- 2 * rbern(N, 0.5) - 1
+G <- rnorm(N)
+
+P <- rnorm(N, b_GP * G + b_U * U)
+C <- rnorm(N, b_PC * P + b_GC * G + b_U * U)
+
+d <- data.frame(C=C, P=P, G=G, U=U)
+```
+
+```{r}
+m6.11 <- quap(
+  alist(
+    C ~ dnorm(mu, sigma),
+    mu <- a + b_PC * P + b_GC * G,
+    a ~ dnorm(0, 1),
+    c(b_PC, b_GC) ~ dnorm(0, 1),
+    sigma ~ dexp(1)
+  ), data = d
+)
+
+precis(m6.11)
+```
+
+
+
+```{r}
+m6.12 <- quap(
+  alist(
+    C ~ dnorm(mu, sigma),
+    mu <- a + b_PC * P + b_GC * G + b_U * U,
+    a ~ dnorm(0, 1),
+    c(b_PC, b_GC, b_U) ~ dnorm(0, 1),
+    sigma ~ dexp(1)
+  ), data = d
+)
+
+precis(m6.12)
+```
+
+```{r}
+library(dagitty)
+
+dag_6.1 <- dagitty("dag {
+    U [unobserved]
+    X -> Y
+    X <- U <- A -> C -> Y
+    U -> B <- C
+}")
+
+adjustmentSets(
+    dag_6.1,
+    exposure = "X",
+    outcome = "Y"
+)
+```
+
+
+>>>>>>> 6e17a4116170957120052161ee51ffa88dc43b32
 ```{r}
 data("WaffleDivorce")
 d <- WaffleDivorce
 
+<<<<<<< HEAD
 d$S <- d$South |> standardize()
 d$W <- d$WaffleHouses |> standardize()
 d$A <- d$MedianAgeMarriage |> standardize()
@@ -369,12 +440,60 @@ m1 <- quap(
     mu <- a + bA * A + bS * S,
     a ~ dnorm(0, 0.5),
     bA ~ dnorm(0, 0.5),
+=======
+d$D <- d$Divorce |> standardize()
+d$W <- d$WaffleHouses |> standardize()
+d$M <- d$MedianAgeMarriage |> standardize()
+d$P <- d$Population |> standardize()
+d$S <- d$South |> standardize()
+
+m1 <- quap(
+  alist(
+    D ~ dnorm(mu, sigma),
+    mu <- a + bW * W,
+    a ~ dnorm(0, 0.5),
+    bW ~ dnorm(0, 0.5),
+    sigma ~ dexp(1)
+  ), data = d
+)
+
+m2 <- quap(
+  alist(
+    D ~ dnorm(mu, sigma),
+    mu <- a + bW * W + bM * M,
+    a ~ dnorm(0, 0.5),
+    bW ~ dnorm(0, 0.5),
+    bM ~ dnorm(0, 0.5),
+    sigma ~ dexp(1)
+  ), data = d
+)
+
+m3 <- quap(
+  alist(
+    D ~ dnorm(mu, sigma),
+    mu <- a + bW * W + bM * M + bP * P,
+    a ~ dnorm(0, 0.5),
+    bW ~ dnorm(0, 0.5),
+    bM ~ dnorm(0, 0.5),
+    bP ~ dnorm(0, 0.5),
+    sigma ~ dexp(1)
+  ), data = d
+)
+
+m4 <- quap(
+  alist(
+    D ~ dnorm(mu, sigma),
+    mu <- a + bW * W + bS * S,
+    a ~ dnorm(0, 0.5),
+    bW ~ dnorm(0, 0.5),
+>>>>>>> 6e17a4116170957120052161ee51ffa88dc43b32
     bS ~ dnorm(0, 0.5),
     sigma ~ dexp(1)
   ), data = d
 )
 
 precis(m1)
+<<<<<<< HEAD
 ```
 
 ```{r}
@@ -407,5 +526,10 @@ m3 <- quap(
 )
 
 precis(m3)
+=======
+precis(m2)
+precis(m3)
+precis(m4)
+>>>>>>> 6e17a4116170957120052161ee51ffa88dc43b32
 ```
 
