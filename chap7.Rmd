@@ -140,3 +140,54 @@ plot(brain_std ~ mass_std, data = d)
 lines(mass_seq, mu)
 shade(ci, mass_seq)
 ```
+
+```{r}
+p <- c(0.3, 0.7)
+-sum(p * log(p))
+
+p <- c(0.01, 0.99)
+-sum(p * log(p))
+
+p <- c(0.7, 0.15, 0.15)
+-sum(p * log(p))
+```
+
+```{r}
+p <- seq(0.001, 0.999, length.out=1000)
+
+H <- -p * log(p) - (1 - p) * log(1 - p)
+
+plot(p, H, type = "l",
+     xlab = "Probability of rain",
+     ylab = "Entropy")
+```
+
+```{r}
+p <- c(0.3, 0.7)
+q <- c(0.25, 0.75)
+
+# エントロピー
+H <- -sum(p * log(p))
+
+# クロスエントロピー
+H_cross <- -sum(p * log(q))
+
+# KLダイバージェンス
+D_KL <- H_cross - H
+
+H
+H_cross
+D_KL
+```
+
+```{r}
+earth <- c(0.3, 0.7)
+mars <- c(0.99, 0.01)
+
+# 地球の分布で火星の分布を予測したときのKLダイバージェンス
+sum(mars * (log(mars / earth)))
+
+# 火星の分布で地球の分布を予測したときのKLダイバージェンス
+sum(earth * (log(earth / mars)))
+```
+
