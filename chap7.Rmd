@@ -191,3 +191,32 @@ sum(mars * (log(mars / earth)))
 sum(earth * (log(earth / mars)))
 ```
 
+
+```{r}
+A <- (32 * log(0.25) + 68 * log(0.75)) / 100
+B <- (32 * log(0.5) + 68 * log(0.5)) / 100
+
+A
+B
+```
+
+```{r}
+set.seed(1)
+
+lppd(m7.1, n = 1e4) |> sum()
+```
+
+
+```{r}
+set.seed(1)
+
+logprob <- sim(m7.1, ll = TRUE, n = 1e4)
+
+n <- ncol(logprob)
+ns <- nrow(logprob)
+
+f <- function(i) log_sum_exp(logprob[, i] - log(ns))
+
+(lppd <- sapply(1:n, f))
+```
+
