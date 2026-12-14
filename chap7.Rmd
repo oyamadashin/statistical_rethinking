@@ -220,3 +220,12 @@ f <- function(i) log_sum_exp(logprob[, i] - log(ns))
 (lppd <- sapply(1:n, f))
 ```
 
+```{r}
+set.seed(1)
+
+sapply(
+  list(m7.1, m7.2, m7.6),
+  function(m) sum(lppd(m))
+)
+```
+
