@@ -4,6 +4,88 @@ output: html_document
 date: "2026-10-01"
 ---
 
+
+```{r}
+library(tidyverse)
+```
+```{r}
+install.packages("palmerpenguins")
+library(palmerpenguins)
+```
+
+```{r}
+penguins
+
+distinct(penguins$species, penguins$island)
+
+distinct(penguins, species, island)
+```
+
+
+```{r}
+distinct(penguins,year)
+```
+
+```{r}
+# ペンギンの種ごとに回帰直線を引く
+ggplot(
+  data = penguins,
+  mapping = aes(x = flipper_length_mm, y = body_mass_g, colour = species)
+  ) +
+  geom_point() +
+  geom_smooth(method = "lm")
+
+
+# ペンギンの種を無視して回帰直線を引く
+ggplot(
+  data = penguins,
+  mapping = aes(x = flipper_length_mm, y = body_mass_g)
+  ) +
+  geom_point(mapping = aes(color = species)) +
+  geom_smooth(method = "lm")
+```
+
+```{r}
+ggplot(data = penguins,
+       aes(x = body_mass_g)) +
+  geom_histogram(binwidth = 200)
+
+
+ggplot(data = penguins,
+       aes(x = species,
+           fill = island)) +
+  geom_bar()
+
+ggplot(data = penguins,
+       aes(x = species,
+           fill = island)) +
+  geom_bar()
+
+ggplot(data = penguins,
+       aes(x = flipper_length_mm)) +
+  geom_histogram(binwidth = 10) +
+  facet_wrap(~island)
+```
+
+```{r}
+ggplot(
+  data = penguins[penguins$species == "Adelie", ],
+  aes(x = island, fill = species)
+) +
+  geom_bar()
+
+penguins2 <- penguins[penguins$species == "Adelie", ]
+
+ggplot(
+  data = penguins,
+  aes(x = island)
+) +
+  geom_bar() +
+  facet_wrap(~species)
+```
+
+
+
 ```{r}
 a <- 10 # aという変数に10を代入する
 
